@@ -1,0 +1,64 @@
+name: Render 3D (Remotion)
+
+# Remotion 3D Lite render workflow.
+# Enforces the 4 GB RAM rules: 720p output, --concurrency=1, --gl=angle.
+# No shadows/post-processing concerns here — those live in the scene code.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'remotion.config.ts'
+      - 'tsconfig.json'
+      - '.github/workflows/render.yml'
+  workflow_dispatch:
+
+env:
+  # Composition entry point and id — update these if the project lives elsewhere.
+  ENTRY: src/index.ts
+  COMP: Juliane
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Verify ffmpeg
+        run: ffmpeg -version
+
+      - name: Render video (720p, --concurrency=1 --gl=angle)
+        run: >
+          npx remotion render "$ENTRY" "$COMP" out/video.mp4
+          --concurrency=1
+          --gl=angle
+          --codec h264
+          --image-format jpeg
+
+      - name: Verify output
+        run: |
+          ffprobe -v error -select_streams v:0 \
+            -show_entries stream=width,height,r_frame_rate -show_entries format=duration \
+            -of default=noprint_wrappers=1 out/video.mp4
+
+      - name: Upload video
+        uses: actions/upload-artifact@v4
+        with:
+          name: video
+          path: out/video.mp4
+          if-no-files-found: error
