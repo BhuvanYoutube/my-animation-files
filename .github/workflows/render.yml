@@ -33,11 +33,16 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
 
       - name: Install dependencies
         run: npm ci
+
+      # ubuntu-latest no longer ships ffmpeg — the verify steps need it.
+      # (Remotion encodes with its own bundled ffmpeg, so the render never did.)
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
 
       - name: Verify ffmpeg
         run: ffmpeg -version
